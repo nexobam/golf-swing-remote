@@ -19,7 +19,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px 16px 40px;
+      padding: 20px 16px 44px;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -30,7 +30,7 @@
       margin: 0 auto;
     }
     header {
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     h1 {
       font-size: 20px;
@@ -41,6 +41,24 @@
       font-size: 13px;
       color: var(--muted);
       margin: 0;
+    }
+    .drive-links {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .drive-btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 13px;
+      font-weight: 600;
     }
     .section {
       background: var(--card);
@@ -95,7 +113,7 @@
     }
     textarea {
       resize: vertical;
-      min-height: 68px;
+      min-height: 64px;
     }
     .btn-primary {
       width: 100%;
@@ -115,12 +133,13 @@
     }
     .status {
       margin-top: 14px;
-      padding: 12px 14px;
+      padding: 13px 14px;
       border-radius: 10px;
       font-size: 14px;
       display: none;
       border: 1px solid var(--border);
       background: var(--card);
+      white-space: pre-line;
     }
     .status.ok { border-color: var(--accent); color: var(--accent); display: block; }
     .status.err { border-color: var(--danger); color: var(--danger); display: block; }
@@ -150,11 +169,16 @@
   <div class="container">
     <header>
       <h1>Golf Swing Analyzer</h1>
-      <p class="subtitle">Googleドライブに動画を入れたあと、ここから解析を開始します</p>
+      <p class="subtitle">1. ドライブの inbox に動画（＋弾道写真）を入れる → 2. 下のボタンで解析開始</p>
     </header>
 
+    <div class="drive-links">
+      <a class="drive-btn" href="https://drive.google.com/drive/folders/1kzEAR8XHVVgm608dgSdwJXItXDboVt5c" target="_blank" rel="noopener">1. Drive inbox を開く</a>
+      <a class="drive-btn" href="https://drive.google.com/drive/folders/1zx5MRdAHcED8cpIUQpZwfOVIGwiMk11U" target="_blank" rel="noopener">3. Drive 結果を見る</a>
+    </div>
+
     <div class="section">
-      <span class="label">ユーザー</span>
+      <span class="label">ユーザー（動画を入れたフォルダと合わせる）</span>
       <div class="grid-2" id="user-group">
         <div class="choice active" data-val="yuma">yuma</div>
         <div class="choice" data-val="misaki">misaki</div>
@@ -194,11 +218,11 @@
         <span class="label" style="margin:0;">GitHub トークン（初回のみ）</span>
         <button type="button" class="link-btn" id="clear-token">削除</button>
       </div>
-      <input type="password" id="token" placeholder="github_pat_... または ghp_..." />
-      <p class="hint">この端末のブラウザ内にのみ保存されます（Actions: Read and write 権限）。</p>
+      <input type="password" id="token" placeholder="ghp_... または github_pat_..." />
+      <p class="hint">この端末のブラウザ内にのみ保存されます。</p>
     </div>
 
-    <button type="button" class="btn-primary" id="run-btn">解析スタート</button>
+    <button type="button" class="btn-primary" id="run-btn">yuma / DR / 後方 で解析スタート</button>
     <div class="status" id="status"></div>
   </div>
 
@@ -209,6 +233,14 @@
     const STORAGE_KEY = "golf_swing_gh_token";
 
     const state = { user: "yuma", club: "DR", view: "rear" };
+    let pollTimer = null;
+
+    function updateButtonLabel() {
+      const btn = document.getElementById("run-btn");
+      if (btn.disabled) return;
+      const viewJp = state.view === "rear" ? "後方" : "正面";
+      btn.textContent = `${state.user} / ${state.club} / ${viewJp} で解析スタート`;
+    }
 
     function bindGroup(id, key) {
       const group = document.getElementById(id);
@@ -218,6 +250,7 @@
         group.querySelectorAll(".choice").forEach((el) => el.classList.remove("active"));
         item.classList.add("active");
         state[key] = item.dataset.val;
+        updateButtonLabel();
       });
     }
 
@@ -241,6 +274,48 @@
       el.className = "status " + kind;
     }
 
+    async function pollLatestRun(token, startedAtMs, labelSummary) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        const elapsedSec = Math.round((Date.now() - startedAtMs) / 1000);
+        try {
+          const r = await fetch(
+            `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs?per_page=3`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/vnd.github+json",
+              },
+            }
+          );
+          if (!r.ok) return;
+          const data = await r.json();
+          const runs = data.workflow_runs || [];
+          const run = runs.find((item) => Date.parse(item.created_at) >= startedAtMs - 15000);
+          if (!run) {
+            showStatus(`クラウド起動を待機中... (${elapsedSec}秒)`, "ok");
+            return;
+          }
+          if (run.status !== "completed") {
+            showStatus(`クラウドで解析中 (${labelSummary}) ... 経過 ${elapsedSec}秒\n目安は 2〜3分 です。このまま別アプリを開いても裏で進みます。`, "ok");
+            return;
+          }
+          clearInterval(pollTimer);
+          pollTimer = null;
+          if (run.conclusion === "success") {
+            showStatus(`解析が完了しました (${labelSummary})！\n上の「3. Drive 結果を見る」から画像・スロー動画・レポートを確認できます。`, "ok");
+          } else {
+            showStatus(
+              `解析が失敗で終了しました (${run.conclusion})。\n・選んだユーザーの inbox/${state.user}/（または inbox/）に動画が入っているか確認してください。`,
+              "err"
+            );
+          }
+        } catch (_) {
+          // 一時的な電波切れ時はポーリング継続
+        }
+      }, 6000);
+    }
+
     document.getElementById("run-btn").addEventListener("click", async () => {
       const token = tokenInput.value.trim();
       if (!token) {
@@ -250,8 +325,10 @@
       localStorage.setItem(STORAGE_KEY, token);
 
       const btn = document.getElementById("run-btn");
+      const labelSummary = `${state.user} / ${state.club} / ${state.view}`;
       btn.disabled = true;
-      btn.textContent = "起動中...";
+      btn.textContent = "起動リクエスト送信中...";
+      const startedAtMs = Date.now();
 
       try {
         const resp = await fetch(
@@ -276,20 +353,18 @@
         );
 
         if (resp.status === 204) {
-          showStatus(
-            `解析を開始しました（${state.user} / ${state.club} / ${state.view}）。約2〜3分後に Googleドライブの results/ に結果が届きます。`,
-            "ok"
-          );
+          showStatus(`解析を開始しました (${labelSummary})。進捗を自動確認しています...`, "ok");
           document.getElementById("memo").value = "";
+          pollLatestRun(token, startedAtMs, labelSummary);
         } else {
           const text = await resp.text();
-          showStatus(`起動に失敗しました (${resp.status}): ${text}`, "err");
+          showStatus(`起動に失敗しました (${resp.status}): トークンの権限 (repo, workflow) を確認してください。\n${text}`, "err");
         }
       } catch (err) {
         showStatus(`通信エラー: ${err.message}`, "err");
       } finally {
         btn.disabled = false;
-        btn.textContent = "解析スタート";
+        updateButtonLabel();
       }
     });
   </script>
