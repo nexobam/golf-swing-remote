@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Golf Swing Analyzer</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .choice {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 12px 8px;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .choice.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #ffffff;
+      color: var(--text);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #ffffff;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    .status.ok { border-color: var(--accent); color: var(--accent); display: block; }
+    .status.err { border-color: var(--danger); color: var(--danger); display: block; }
+    .token-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Golf Swing Analyzer</h1>
+      <p class="subtitle">Googleドライブに動画を入れたあと、ここから解析を開始します</p>
+    </header>
+
+    <div class="section">
+      <span class="label">ユーザー</span>
+      <div class="grid-2" id="user-group">
+        <div class="choice active" data-val="yuma">yuma</div>
+        <div class="choice" data-val="misaki">misaki</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <span class="label">使用クラブ</span>
+      <div class="grid" id="club-group">
+        <div class="choice active" data-val="DR">DR</div>
+        <div class="choice" data-val="UT">UT</div>
+        <div class="choice" data-val="5I">5I</div>
+        <div class="choice" data-val="6I">6I</div>
+        <div class="choice" data-val="7I">7I</div>
+        <div class="choice" data-val="8I">8I</div>
+        <div class="choice" data-val="9I">9I</div>
+        <div class="choice" data-val="PW">PW</div>
+        <div class="choice" data-val="SW">SW</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <span class="label">撮影アングル</span>
+      <div class="grid-2" id="view-group">
+        <div class="choice active" data-val="rear">後方 (rear)</div>
+        <div class="choice" data-val="front">正面 (front)</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <label class="label" for="memo">見たままメモ（任意）</label>
+      <textarea id="memo" placeholder="例：少し右にスライス、手前を噛んだ など"></textarea>
+    </div>
+
+    <div class="section" id="token-section">
+      <div class="token-row">
+        <span class="label" style="margin:0;">GitHub トークン（初回のみ）</span>
+        <button type="button" class="link-btn" id="clear-token">削除</button>
+      </div>
+      <input type="password" id="token" placeholder="github_pat_... または ghp_..." />
+      <p class="hint">この端末のブラウザ内にのみ保存されます（Actions: Read and write 権限）。</p>
+    </div>
+
+    <button type="button" class="btn-primary" id="run-btn">解析スタート</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script>
+    const OWNER = "nexobam";
+    const REPO = "golf-swing-analyzer";
+    const WORKFLOW = "analyze_swing.yml";
+    const STORAGE_KEY = "golf_swing_gh_token";
+
+    const state = { user: "yuma", club: "DR", view: "rear" };
+
+    function bindGroup(id, key) {
+      const group = document.getElementById(id);
+      group.addEventListener("click", (e) => {
+        const item = e.target.closest(".choice");
+        if (!item) return;
+        group.querySelectorAll(".choice").forEach((el) => el.classList.remove("active"));
+        item.classList.add("active");
+        state[key] = item.dataset.val;
+      });
+    }
+
+    bindGroup("user-group", "user");
+    bindGroup("club-group", "club");
+    bindGroup("view-group", "view");
+
+    const tokenInput = document.getElementById("token");
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) tokenInput.value = saved;
+
+    document.getElementById("clear-token").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      tokenInput.value = "";
+      showStatus("保存されたトークンを削除しました。", "ok");
+    });
+
+    function showStatus(msg, kind) {
+      const el = document.getElementById("status");
+      el.textContent = msg;
+      el.className = "status " + kind;
+    }
+
+    document.getElementById("run-btn").addEventListener("click", async () => {
+      const token = tokenInput.value.trim();
+      if (!token) {
+        showStatus("GitHub トークンを入力してください。", "err");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, token);
+
+      const btn = document.getElementById("run-btn");
+      btn.disabled = true;
+      btn.textContent = "起動中...";
+
+      try {
+        const resp = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              ref: "main",
+              inputs: {
+                user: state.user,
+                club: state.club,
+                view: state.view,
+                memo: document.getElementById("memo").value.trim(),
+              },
+            }),
+          }
+        );
+
+        if (resp.status === 204) {
+          showStatus(
+            `解析を開始しました（${state.user} / ${state.club} / ${state.view}）。約2〜3分後に Googleドライブの results/ に結果が届きます。`,
+            "ok"
+          );
+          document.getElementById("memo").value = "";
+        } else {
+          const text = await resp.text();
+          showStatus(`起動に失敗しました (${resp.status}): ${text}`, "err");
+        }
+      } catch (err) {
+        showStatus(`通信エラー: ${err.message}`, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "解析スタート";
+      }
+    });
+  </script>
+</body>
+</html>
